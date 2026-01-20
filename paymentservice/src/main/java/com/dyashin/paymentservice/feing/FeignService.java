@@ -5,10 +5,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 
-import com.dyashin.baselayer.dto.OrderRequestDTO;
+import com.dyashin.paymentservice.dto.OrderRequestDTO;
 import com.dyashin.paymentservice.dto.OrderResponseDTO;
 
-@FeignClient(name = "notification-service", url = "http://localhost:8084")
+
+@FeignClient(name = "NOTIFICATIONSERVICE",url = "http://localhost:8080") 
 public interface FeignService {
 
     @PostMapping("/notification/message")

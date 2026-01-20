@@ -12,31 +12,28 @@ import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 
+
 @Component
 public class JwtUtilGateway {
 
-	private final SecretKey key;
+    private final SecretKey key;
 
-	@Value("${jwt.expiration-ms:3600000}") // default 1 hour
-	private long jwtExpirationMs;
+    @Value("${jwt.expiration-ms:3600000}") // default 1 hour
+    private long jwtExpirationMs;
 
-	public JwtUtilGateway(@Value("${jwt.secret}") String secret) {
-		this.key = Keys.hmacShaKeyFor(secret.getBytes());
-	}
+    public JwtUtilGateway(@Value("${jwt.secret}") String secret) {
+        this.key = Keys.hmacShaKeyFor(secret.getBytes());
+    }
 
-	// ✅ Existing methods (validateToken, extractUsername, extractRole)...
+    // ✅ Existing methods (validateToken, extractUsername, extractRole)...
 
-	public String generateToken(String username, String roles) {
-		return Jwts.builder().setSubject(username).claim("role", String.join(",", roles)).setIssuedAt(new Date())
-				.setExpiration(new Date(System.currentTimeMillis() + jwtExpirationMs))
-				.signWith(key, SignatureAlgorithm.HS256).compact();
-	}
-
-	public int generateOTP() {
-
-		int min = 1000;
-		int max = 9999;
-
-		return (int) (Math.random() * (max - min + 1) + min);
-	}
+    public String generateToken(String username, List<String> roles) {
+        return Jwts.builder()
+                .setSubject(username)
+                .claim("role", String.join(",", roles))
+                .setIssuedAt(new Date())
+                .setExpiration(new Date(System.currentTimeMillis() + jwtExpirationMs))
+                .signWith(key, SignatureAlgorithm.HS256)
+                .compact();
+    }
 }

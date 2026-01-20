@@ -1,8 +1,10 @@
 spring:
   application:
     name: orderservice
+  server:
+    port: 8081
   datasource:
-    url: jdbc:mysql://localhost:3306/inventory_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    url: jdbc:mysql://localhost:3306/order_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     username: root
     password: root
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -13,25 +15,6 @@ spring:
     properties:
       hibernate:
         format_sql: true
-  rabbitmq:
-    host: localhost
-    port: 5672          # Uses the internal AMQP port
-    username: guest
-    password: guest
-    listener:
-      simple:
-        enabled: true
-server:
-  port: 7071
-
-order:
-  queue: order_queue
-  exchange: oder_exchange
-  routingkey: order_routingkey
-
-jwt:
-  secret: bXlTdXBlclNlY3JldEtleUFjdHVhbGx5QmFzZTY0RW5jb2RlZA==
-# ---------------------------------------------
 
 cloud:
   compatibility-verifier:
@@ -61,19 +44,10 @@ resilience4j:
         timeoutDuration: 0
 
 management:
-  # --- Added Missing Prometheus Metric Export ---
-  # NEW/RECOMMENDED structure for Spring Boot 3+
-  management:
-    prometheus: # <--- Product name moves up
-      metrics:
-        export:
-          enabled: true
-  # ----------------------------------------------
   endpoints:
     web:
       exposure:
-        # Merged all includes: health,info,prometheus from the old list + metrics,circuitbreakers from the new list
-        include: health,info,prometheus,metrics,circuitbreakers
+        include: health, metrics, circuitbreakers
   endpoint:
     health:
       show-details: always
@@ -84,9 +58,6 @@ management:
 eureka:
   client:
     service-url:
-      defaultZone: http://host.docker.internal:8761/eureka/
+      defaultZone: http://localhost:8761/eureka/
     register-with-eureka: true
     fetch-registry: true
-
-my:
-  env: production
