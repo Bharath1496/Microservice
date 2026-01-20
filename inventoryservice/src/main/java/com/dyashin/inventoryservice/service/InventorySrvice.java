@@ -6,6 +6,7 @@ import java.util.stream.Collectors;
 
 import com.dyashin.inventoryservice.entity.Cart;
 import com.dyashin.inventoryservice.repository.CartRepository;
+
 import com.dyashin.orderservice.dto.OrderRequestDTO;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -45,7 +46,7 @@ public class InventorySrvice {
     /**
      * Add a new product to the inventory
      */
-    public 	String addItem(OrderDTO orderRequest) {
+    public String addItem(OrderDTO orderRequest) {
         log.info("InventorySrvice :: addItem()");
         log.info("Received InventoryRequest: {}", orderRequest);
 
@@ -61,7 +62,7 @@ public class InventorySrvice {
     /**
      * Check item availability and update stock
      */
-    @KafkaListener(topics = "order",groupId = "group-a")
+    @KafkaListener(topics = "order", groupId = "group-a")
     public void checkItemInInventory(OrderRequestDTO orderRequest) {
         log.info("InventorySrvice :: checkItemInInventory()");
         log.info("Parameters - orderRequest: {}", orderRequest);
@@ -74,25 +75,25 @@ public class InventorySrvice {
             inventory.setStock(inventory.getStock() - orderRequest.getQuantity());
             repository.save(inventory);
             log.info("Stock updated successfully for productId: {}", orderRequest.getProductId());
-            
-            com.dyashin.notificationservice.dto.OrderRequestDTO orderResponse =new com.dyashin.notificationservice.dto.OrderRequestDTO();
+
+            com.dyashin.notificationservice.dto.OrderRequestDTO orderResponse = new com.dyashin.notificationservice.dto.OrderRequestDTO();
             BeanUtils.copyProperties(inventory, orderResponse);
             orderResponse.setQuantity(orderRequest.getQuantity());
 
             Cart cart = new Cart();
-            cart.setProductId((long)orderRequest.getProductId());
+            cart.setProductId((long) orderRequest.getProductId());
             BeanUtils.copyProperties(orderResponse, cart);
-               cartRepository.save(cart);
+            cartRepository.save(cart);
 
-               System.out.println(orderResponse.getProductName());
-               kafkaTemplate.send("notification",1,null,orderResponse)
-                       .thenAccept(response->{
-                           log.info("product is availeble and added to cart");
-                       })
-                       .exceptionally(ex->{
-                           log.error("error occured while pushing to notification topic");
-                           throw new RuntimeException(ex);
-                       });
+            System.out.println(orderResponse.getProductName());
+            kafkaTemplate.send("notification", 1, null, orderResponse)
+                    .thenAccept(response -> {
+                        log.info("product is availeble and added to cart");
+                    })
+                    .exceptionally(ex -> {
+                        log.error("error occured while pushing to notification topic");
+                        throw new RuntimeException(ex);
+                    });
 
 
         } else {
@@ -119,7 +120,7 @@ public class InventorySrvice {
     /**
      * Fetch all products from inventory
      */
-@Cacheable(value = "products" , key = "#inventory")
+    @Cacheable(value = "products")
     public List<OrderDTO> getAllProducts() {
         log.info("InventorySrvice :: getAllProducts()");
         List<Inventory> inventoryProducts = repository.findAll();
@@ -129,13 +130,13 @@ public class InventorySrvice {
                 .map(product -> {
                     OrderDTO dto = new OrderDTO();
                     BeanUtils.copyProperties(product, dto);
-                 
+
                     return dto;
                 })
                 .collect(Collectors.toList());
     }
 
-    @CachePut(value = "products",key = "#inventory")
+    @CachePut(value = "products")
     public String updateItem(OrderDTO updateRequest) {
         log.info("InventorySrvice :: updateItem()");
 
@@ -154,7 +155,7 @@ public class InventorySrvice {
         return "product updated successfully";
     }
 
-    @CacheEvict(value = "products",key = "#inventory")
+    @CacheEvict(value = "products")
     public String deleteItem(int productId) {
         log.info("InventorySrvice :: deleteItem()");
 
@@ -170,27 +171,22 @@ public class InventorySrvice {
 
 
     @Transactional
-	public OrderResponseDTO getproductForPayment(OrderDTO paymentRequest) {
-	 Inventory product =	repository.findByIdAndLock(paymentRequest.getProductId()).orElseThrow( () -> {
-                 log.error("Product with ID {} not found", paymentRequest.getProductId());
-                 return new ProductNotFoundException("Product not found may be out of stock ");
-             }
-			 );
-	 if(paymentRequest.getQuantity()<=product.getStock()) {
-		 
-		 product.setStock(product.getStock()-paymentRequest.getQuantity());
-		 
-		 OrderResponseDTO inventoryResponse=new OrderResponseDTO();
-		 BeanUtils.copyProperties(product, inventoryResponse);
-		 inventoryResponse.setCoupons(product.getCoupons().get(0).toString());
-		 return inventoryResponse;
-	 }else {
-		 throw new ProductNotFoundException("out of stock "); 
-	 }
-	 
-	
-			
-		
-		
-	}
+    public OrderResponseDTO getproductForPayment(OrderDTO paymentRequest) {
+        Inventory product = repository.findByIdAndLock(paymentRequest.getProductId()).orElseThrow(() -> {
+                    log.error("Product with ID {} not found", paymentRequest.getProductId());
+                    return new ProductNotFoundException("Product not found may be out of stock ");
+                }
+        );
+        if (paymentRequest.getQuantity() <= product.getStock()) {
+
+            product.setStock(product.getStock() - paymentRequest.getQuantity());
+
+            OrderResponseDTO inventoryResponse = new OrderResponseDTO();
+            BeanUtils.copyProperties(product, inventoryResponse);
+            inventoryResponse.setCoupons(product.getCoupons().get(0).toString());
+            return inventoryResponse;
+        } else {
+            throw new ProductNotFoundException("out of stock ");
+        }
+    }
 }

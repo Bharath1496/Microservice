@@ -10,7 +10,7 @@ spring:
     gateway:
       routes:
         - id: service1
-          uri: http://localhost:8081
+          uri: http://localhost:8084
           predicates:
             - Path=/orderservice/**
           filters:

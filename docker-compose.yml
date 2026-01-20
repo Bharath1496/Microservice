@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  kafka:
+    image: confluentinc/cp-kafka:7.8.3
+    container_name: kafka
+    ports:
+      - "9092:9092"
+
+    environment:
+      # --- CLUSTER ID CHANGE APPLIED HERE ---
+      # This is the unique, manually provided Cluster ID
+      KAFKA_CLUSTER_ID: '48hKhzmjTHySqxfL1vwOQQ'
+      CLUSTER_ID: '48hKhzmjTHySqxfL1vwOQQ'
+      
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      
+      # The quorum uses the NODE_ID and the internal hostname:port
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+      # PLAINTEXT is bound to all IPs (0.0.0.0) but advertised as localhost
+      # CONTROLLER is bound to the internal network name 'kafka'
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://kafka:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+
+      KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+
+    volumes:
+      - kafka_kraft:/var/lib/kafka/data
+
+volumes:
+  kafka_kraft:

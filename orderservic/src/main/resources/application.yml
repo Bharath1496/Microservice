@@ -2,7 +2,7 @@ spring:
   application:
     name: orderservice
   server:
-    port: 8081
+    port: 8084
   datasource:
     url: jdbc:mysql://localhost:3306/order_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     username: root

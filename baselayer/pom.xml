@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+                             https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.dyashin</groupId>
+    <artifactId>baselayer</artifactId>
+    <version>1.0.0</version>
+    <packaging>jar</packaging>
+    <name>baselayer</name>
+    <description>Plain DTO library</description>
+
+    <properties>
+        <java.version>21</java.version>
+    </properties>
+
+    <dependencies>
+        <!-- Lombok for DTO convenience -->
+
+            <dependency>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok</artifactId>
+                <version>1.18.30</version>
+                <optional>true</optional>
+            </dependency>
+
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                            <version>1.18.30</version> </path>
+                    </annotationProcessorPaths>
+                    <source>21</source>
+                    <target>21</target>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <distributionManagement>
+        <repository>
+            <id>kafka-hosted</id>
+            <name>Kafka Hosted Releases</name>
+            <url>http://localhost:8081/repository/kafka-hosted/</url>
+        </repository>
+        <snapshotRepository>
+            <id>kafka-hosted</id>
+            <name>Kafka Hosted Snapshots</name>
+            <url>http://localhost:8081/repository/kafka-hosted/</url>
+        </snapshotRepository>
+    </distributionManagement>
+</project>

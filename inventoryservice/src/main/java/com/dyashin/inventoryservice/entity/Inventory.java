@@ -22,6 +22,7 @@ public class Inventory {
 	private String productName;
 	private Double price;
 	private Long stock;
+
 	@ElementCollection
 	private List<String> coupons;
 

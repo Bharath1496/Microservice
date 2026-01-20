@@ -13,6 +13,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @Builder
 public class OrderResponseDTO {
+
     private Long orderId;
     private int productId;
     private int quantity;

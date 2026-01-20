@@ -1,6 +1,12 @@
-package com.dyashin.orderservice.dto;
+package com.dyashin.notificationservice.dto;
 
-import lombok.*;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 @Getter
 @Setter
@@ -14,5 +20,4 @@ public class OrderRequestDTO {
     private String email;
     private String couponCode;
     private double price;
-   
 }
