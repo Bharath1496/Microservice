@@ -1,0 +1,42 @@
+🧩 Step 1: Create a shared Docker network
+
+Run this once:
+
+------>docker network create monitoring
+
+🐇 Step 2: Re-run all containers on the same network
+
+Stop and remove the existing ones:
+
+docker rm -f rabbitmq prometheus grafana rabbitmq-exporter
+
+
+Now re-run them all connected to monitoring network 👇
+(run one by one)
+
+--->docker run -d --name rabbitmq --network monitoring -p 5672:5672 -p 15672:15672 rabbitmq:3-management
+
+--->docker run -d --name rabbitmq-exporter --network monitoring -p 9419:9419 -e RABBIT_URL=http://rabbitmq:15672 -e RABBIT_USER=guest -e RABBIT_PASSWORD=guest kbudde/rabbitmq-exporter
+
+--->docker run -d --name prometheus --network monitoring -p 9090:9090 -v "C:\Users\PC\OneDrive\Desktop\Byproducts - collection queue\grafanamonitoring\prometheus.yml:/etc/prometheus/prometheus.yml" prom/prometheus
+
+--->docker run -d --name grafana --network monitoring -p 3000:3000 grafana/grafana
+
+✅ Step 3: Verify
+
+Run:
+
+--->docker ps
+
+
+→ You should see all four containers Up and all connected to the same monitoring network.
+
+Then open:
+
+Prometheus targets: http://localhost:9090/targets
+ → should show UP
+
+RabbitMQ UI: http://localhost:15672
+
+Grafana: http://localhost:3000
+ → add Prometheus (http://prometheus:9090) as data source.

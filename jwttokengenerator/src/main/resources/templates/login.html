@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>OTP Login</title>
+</head>
+<body>
+<h2>Login with OTP</h2>
+<form th:action="@{/auth/loginWithOtp}" method="post">
+    <div>
+        <label>Email:</label>
+        <input type="email" name="email" required/>
+    </div>
+    <div>
+        <label>Password:</label>
+        <input type="password" name="password" required/>
+    </div>
+    <div>
+        <label>OTP (if already sent):</label>
+        <input type="number" name="otp"/>
+    </div>
+    <button type="submit">Login</button>
+</form>
+<p th:text="${message}"></p>
+</body>
+</html>
