@@ -21,8 +21,6 @@ public class Cart {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
-	private Long id;
-
 	private Long productId;
 
 	@Column(name = "product_name", nullable = false, unique = true)

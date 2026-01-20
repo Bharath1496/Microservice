@@ -2,7 +2,6 @@ package com.dyashin.inventoryservice.dto;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -13,7 +12,7 @@ import lombok.Setter;
 @NoArgsConstructor
 @Builder
 public class OrderDTO {
-    private int productId;
+	private int productId;
     private String productName;
     private int quantity;
     private String email;

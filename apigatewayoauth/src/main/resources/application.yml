@@ -1,0 +1,77 @@
+server:
+  port: 7090
+
+spring:
+  application:
+    name: api-gateway-oauth
+    
+  # -----------------------------------------------------------------
+  # 1. JWT Configuration (Used by JwtUtil for validation)
+  # -----------------------------------------------------------------
+  jwt:
+    # IMPORTANT: The key must be base64-encoded and kept secret.
+    secret: bXlTdXBlclNlY3JldEtleUFjdHVhbGx5QmFzZTY0RW5jb2RlZA== 
+    expiration-ms: 3600000 # 1 hour
+    
+  # -----------------------------------------------------------------
+  # 2. Google OAuth/OIDC Client Configuration (Global Security)
+  # Note: This is required if the Gateway itself initiates the OAuth flow, 
+  # but in your Token Swap design, this is usually needed only for Spring 
+  # Security to understand the IDP parameters, or it moves to the Auth Service.
+  # Placed here for completeness, correctly indented under 'spring:security'.
+  # -----------------------------------------------------------------
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: <>
+            client-secret: <>
+            scope: openid, profile, email # Comma-separated scopes
+            
+        provider:
+          google:
+            # These endpoints are standard for Google OIDC
+            authorization-uri: https://accounts.google.com/o/oauth2/v2/auth
+            token-uri: https://oauth2.googleapis.com/token
+            user-info-uri: https://www.googleapis.com/oauth2/v3/userinfo
+
+  # -----------------------------------------------------------------
+  # 3. Spring Cloud Gateway Route Configuration
+  # -----------------------------------------------------------------
+  cloud:
+    discovery:
+      enabled: false # Disables service discovery (e.g., Eureka)
+    gateway:
+      routes:
+        - id: service1
+          uri: http://localhost:7071
+          predicates:
+            - Path=/orderservice/**
+          filters:
+            - StripPrefix=1
+
+        - id: service2
+          uri: http://localhost:7072
+          predicates:
+            - Path=/inventoryservice/**
+          filters:
+            - StripPrefix=1
+
+        - id: service3
+          uri: http://localhost:7073
+          predicates:
+            - Path=/paymentservice/**
+          filters:
+            - StripPrefix=1
+
+        - id: service4
+          uri: http://localhost:7074
+          predicates:
+            - Path=/notificationservice/**
+          filters:
+            - StripPrefix=1
+            
+eureka:
+  client:
+    enabled: false

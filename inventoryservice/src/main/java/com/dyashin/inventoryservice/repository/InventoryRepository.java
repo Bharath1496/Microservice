@@ -16,6 +16,6 @@ import jakarta.persistence.LockModeType;
 public interface InventoryRepository extends JpaRepository<Inventory, Integer> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT i FROM Inventory i WHERE i.id = :productId")
+    @Query("SELECT i FROM Inventory i WHERE i.productId = :productId")
     Optional<Inventory> findByIdAndLock(@Param("productId") int productId);
 }

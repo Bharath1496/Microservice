@@ -3,16 +3,18 @@ package com.dyashin.orderservice.service;
 import java.util.List;
 import java.util.UUID;
 
-import javax.management.RuntimeErrorException;
-
+import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.BeanUtils;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.reactive.function.client.WebClient;
 
-import com.dyashin.orderservice.dto.OrderRequestDTO;
+import com.dyashin.baselayer.dto.OrderRequestDTO;
 import com.dyashin.orderservice.dto.OrderResponseDTO;
 import com.dyashin.orderservice.entity.Cart;
 import com.dyashin.orderservice.repository.CartRepository;
@@ -20,74 +22,98 @@ import com.dyashin.orderservice.repository.CartRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
+
 @Service
 @Slf4j
 @RequiredArgsConstructor
 public class OrderService {
 
-    private final WebClient.Builder webClientBuilder;
-    private final RestTemplate restTemplate;
-    private final CartRepository repository;
+	private final RestTemplate restTemplate;
+	private final WebClient webClient;
+	private final CartRepository repository;
+	private final RabbitTemplate rabbitTemplate;
+	@Value("${order.exchange}")
+	private String exchange;
 
-    public Mono<OrderResponseDTO> placeOrder(OrderRequestDTO request) {
-        log.info("OrderService :: placeOrder()");
+	@Value("${order.routingkey}")
+	private String routingKey;
 
-        return checkInventoryAndPay(request)
-            .map(paymentStatus -> OrderResponseDTO.builder()
-                .orderId(paymentStatus.getOrderId())
-                .productId(request.getProductId())
-                .productName(request.getProductName())
-                .quantity(request.getQuantity())
-                .price(paymentStatus.getPrice())
-                .discountPrice(paymentStatus.getDiscountPrice())
-                .orderStatus("OrderConfirmed")
-                .inventoryStatus("Product available")
-                .paymentStatus(paymentStatus.getPaymentStatus())
-                .notificationStatus(paymentStatus.getNotificationStatus())
-                .message(paymentStatus.getMessage())
-                .build());
-    }
+	/**
+	 * Place an order by calling the Inventory microservice for stock and payment.
+	 */
+	public Mono<OrderResponseDTO> placeOrder(OrderRequestDTO request) {
+		log.info("OrderService :: placeOrder()");
 
-    public Mono<OrderResponseDTO> checkInventoryAndPay(OrderRequestDTO request) {
-        log.info("OrderService :: checkInventoryAndPay()");
+        Mono<OrderResponseDTO> responseMono;
+        return responseMono = checkInventoryAndPay(request).map(paymentStatus -> OrderResponseDTO
+				.builder().orderId(paymentStatus.getOrderId()).productId(request.getProductId())
+				.productName(request.getProductName()).quantity(request.getQuantity()).price(paymentStatus.getPrice())
+				.discountPrice(paymentStatus.getDiscountPrice()).orderStatus("OrderConfirmed")
+				.inventoryStatus("product is availebele").paymentStatus(paymentStatus.getPaymentStatus())
+				.notificationStatus(paymentStatus.getNotificationStatus()).message(paymentStatus.getMessage()).build());
+        
+	}
 
-        return webClientBuilder.build()
-            .post()
-            .uri("http://INVENTORYSERVICE/inventory/check")
-            .bodyValue(request)
-            .retrieve()
-            .bodyToMono(Cart.class)
-            .flatMap(response -> Mono.fromCallable(() -> {
-                Cart cart = new Cart();
-                cart.setProductId((long)request.getProductId());
-                BeanUtils.copyProperties(response, cart);
-                repository.save(cart);
-                return cart;
-            }))
-            .flatMap(cart -> webClientBuilder.build()
-                .post()
-                .uri("http://PAYMENTSERVICE/payment/process")
-                .bodyValue(request)
-                .retrieve()
-                .bodyToMono(OrderResponseDTO.class))
-            .doOnNext(resp -> log.info("Payment processed successfully: {}", resp))
-            .doOnError(e -> log.error("Error processing payment: {}", e.getMessage(), e));
-    }
+	public Mono<OrderResponseDTO> checkInventoryAndPay(OrderRequestDTO request) {
+		log.info("OrderService :: checkInventoryAndPay()");
+		return webClient.post().uri("http://localhost:8082/inventory/check").bodyValue(request).retrieve()
+				.bodyToMono(Cart.class).flatMap(response -> {
 
-    public List<OrderResponseDTO> getAllProducts() {
-        log.info("OrderService :: getAllProducts()");
+					Cart cart = new Cart();
+					BeanUtils.copyProperties(response, cart);
 
-        String traceId = UUID.randomUUID().toString();
-        log.info("TraceId - {}", traceId);
+					repository.save(cart);
 
-        String inventoryUrl = "http://INVENTORYSERVICE/inventory/getAllProducts";
+					System.out.println("product added to cart productId: " + response.getProductId());
 
-        List<OrderResponseDTO> response = restTemplate
-            .exchange(inventoryUrl, HttpMethod.GET, null,
-                new ParameterizedTypeReference<List<OrderResponseDTO>>() {})
-            .getBody();
+					// payment service AFTER inventory succeeds
+					return webClient.post().uri("http://localhost:8083/payment/process").bodyValue(request).retrieve()
+							.bodyToMono(OrderResponseDTO.class);
+				}).doOnNext(resp -> log.info("Payment processed successfully: {}", resp))
+				.doOnError(e -> log.error("Error processing payment: {}", e.getMessage(), e));
+	}
 
-        log.info("Received {} products from Inventory Service", response.size());
-        return response;
-    }
+	/**
+	 * Retrieve all products from Inventory microservice.
+	 */
+	public List<OrderResponseDTO> getAllProducts(String token) {
+		log.info("OrderService :: getAllProducts()");
+
+		String traceId = UUID.randomUUID().toString();
+		log.info("TraceId - {}", traceId);
+
+		String inventoryUrl = "http://inventoryservice:8080/inventory/getAllProducts";
+		log.info(" Calling Inventory Service: {}, {}", traceId, inventoryUrl);
+		
+		HttpHeaders headers = new HttpHeaders();
+	    headers.set("Authorization", "Bearer " + token);
+
+	    HttpEntity<String> entity = new HttpEntity<>(headers);
+
+	    List<OrderResponseDTO> response = restTemplate.exchange(
+	            inventoryUrl,
+	            HttpMethod.GET,
+	            entity,
+	            new ParameterizedTypeReference<List<OrderResponseDTO>>() {}
+	    ).getBody();
+		
+
+		log.info(" Received {} products from Inventory Service", traceId, response.size());
+		return response;
+	}
+
+	
+	/*
+	 * place order based on queue using rabbitmq
+	 * 
+	 * producer OrderService - consumer InventoryService
+	 */
+	public String placeOrderInQueue(OrderRequestDTO request) {
+		log.info("OrderService:: placeOrder()");
+
+		rabbitTemplate.convertAndSend(exchange, routingKey, request);
+
+		return "order placed succefully and added to cart";
+
+	}
 }

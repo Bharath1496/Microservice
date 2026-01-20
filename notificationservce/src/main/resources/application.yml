@@ -1,10 +1,8 @@
 spring:
   application:
-    name: notificationservice
-  server:
-    port: 8080
+    name: notificationservce
   datasource:
-    url: jdbc:mysql://localhost:3306/notification_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    url: jdbc:mysql://mysql1:3306/inventory_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     username: root
     password: root
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -15,15 +13,43 @@ spring:
     properties:
       hibernate:
         format_sql: true
+  rabbitmq:
+    host: rabbitmq
+    port: 5672
+    username: guest       # Default credentials for rabbitmq:3-management
+    password: guest       # Default credentials for rabbitmq:3-management
+    listener:
+      simple:
+        enabled: true
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ullasprabhakar22@gmail.com
+    password: xnyr nqwa zrff jmet
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+server:
+  port: 7074
+
+# RabbitMQ / AMQP Configuration
+notification:
+  queue: notification_queue
+  exchange: notification_exchange
+  routingkey: notification_routingkey
 
 cloud:
   # Eureka client config
-  discovery:
-    client:
-      service-url:
-        defaultZone: http://localhost:8761/eureka/
-      register-with-eureka: true
-      fetch-registry: true
+#  discovery:
+#    client:
+#      service-url:
+#        defaultZone: http://localhost:8761/eureka/
+#      register-with-eureka: true
+#      fetch-registry: true
 
 resilience4j:
   circuitbreaker:
