@@ -2,13 +2,9 @@ spring:
   application:
     name: inventoryservice
   server:
-    port: 8080
-
-  # ------------------------------------------------------------------------
-  # 1. DATABASE CONFIG (Confers success from previous steps)
-  # ------------------------------------------------------------------------
+    port: 8082
   datasource:
-    url: jdbc:mysql://mysql1:3306/inventory_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+    url: jdbc:mysql://localhost:3306/inventory_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
     username: root
     password: root
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -20,41 +16,33 @@ spring:
       hibernate:
         format_sql: true
 
-  # ------------------------------------------------------------------------
-  # 2. RABBITMQ FIX: Required for connecting to the Docker container
-  # ------------------------------------------------------------------------
-  rabbitmq:
-    host: rabbitmq        # FIX: Uses the Docker container/service name
-    port: 5672          # FIX: Uses the internal AMQP port
-    username: guest       # Default credentials for rabbitmq:3-management
-    password: guest       # Default credentials for rabbitmq:3-management
-    listener:
-      simple:
-        enabled: true    # Keeps the listener disabled (as per your initial setting)
+  kafka:
+    producer:
+      bootstrap-servers: localhost:9092
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
 
-  # ------------------------------------------------------------------------
-  # 3. EUREKA & CLOUD CONFIG
-  # ------------------------------------------------------------------------
-  cloud:
-    discovery:
-      client:
-        service-url:
-          defaultZone: http://localhost:8761/eureka/
-        register-with-eureka: true
-        fetch-registry: true
-    compatibility-verifier:
-      enabled: false
+    consumer:
+      bootstrap-servers: localhost:9092
+      group-id: group-a
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "*"
 
-# Disables the Eureka client to prevent connection attempts if the server is down
-eureka:
-  client:
-    enabled: false
-  instance:
-    enabled: false
+cloud:
+  # Eureka client config
+  discovery:
+    client:
+      service-url:
+        defaultZone: http://localhost:8761/eureka/
+      register-with-eureka: true
+      fetch-registry: true
+  
+  # TEMPORARY FIX: Disable compatibility check to allow startup
+  compatibility-verifier:
+    enabled: false 
 
-# ------------------------------------------------------------------------
-# 4. RESILIENCE4J & MANAGEMENT
-# ------------------------------------------------------------------------
 resilience4j:
   circuitbreaker:
     instances:
@@ -89,19 +77,3 @@ management:
   health:
     circuitbreaker:
       enabled: true
-
-# ------------------------------------------------------------------------
-# 5. CUSTOM PROPERTIES
-# ------------------------------------------------------------------------
-order:
-  queue: order_queue
-  exchange: oder_exchange
-  routingkey: order_routingkey
-
-payment:
-  queue: payment_queue
-  exchange: payment_exchange
-  routingkey: payment_routingkey
-
-jwt:
-  secret: bXlTdXBlclNlY3JldEtleUFjdHVhbGx5QmFzZTY0RW5jb2RlZA==

@@ -1,5 +1,5 @@
 server:
-  port: 7070
+  port: 8090
 
 spring:
   application:
@@ -10,28 +10,28 @@ spring:
     gateway:
       routes:
         - id: service1
-          uri: http://localhost:7071
+          uri: http://localhost:8081
           predicates:
             - Path=/orderservice/**
           filters:
             - StripPrefix=1
 
         - id: service2
-          uri: http://localhost:7072
+          uri: http://localhost:8082
           predicates:
             - Path=/inventoryservice/**    # ⚠️ fixed typo (was 'inventoryserivce')
           filters:
             - StripPrefix=1
 
         - id: service3
-          uri: http://localhost:7073
+          uri: http://localhost:8083
           predicates:
             - Path=/paymentservice/**
           filters:
             - StripPrefix=1
 
         - id: service4
-          uri: http://localhost:7074
+          uri: http://localhost:8080
           predicates:
             - Path=/notificationservice/**
           filters:

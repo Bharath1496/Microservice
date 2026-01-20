@@ -2,131 +2,95 @@ package com.dyashin.notificationservice.service;
 
 import java.time.LocalDateTime;
 
+import com.dyashin.orderservice.dto.OrderRequestDTO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.amqp.rabbit.annotation.RabbitListener;
-import org.springframework.amqp.rabbit.core.RabbitTemplate;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
-import com.dyashin.baselayer.dto.OrderRequestDTO;
-import com.dyashin.baselayer.entity.Transaction;
 import com.dyashin.notificationservice.dto.OrderResponseDTO;
-import com.dyashin.notificationservice.entity.NotificationLog;
+import com.dyashin.notificationservice.entity.NotificationLogs;
+import com.dyashin.notificationservice.repository.NotificationRepository;
 
 import lombok.RequiredArgsConstructor;
 
-/**
- * Service responsible for sending notifications (email/log) for orders/payments.
- */
 @Service
 @RequiredArgsConstructor
 public class NotificationService {
 
-    private final RabbitTemplate rabbitTemplate;
+	private final NotificationRepository notificationReporitoty;
     private final JavaMailSender mailSender;
+	private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
 
-    @Value("${notification.exchange}")
-    private String notificationExchange;
+	/**
+	 * Sends notification for a payment/order.
+	 */
+    @KafkaListener(topics = "notification", groupId = "group-c")
+	public void sendNotification(com.dyashin.orderservice.dto.OrderRequestDTO orderRequest) {
+		log.info(" NotificationService :: sendNotification() ");
+        log.info(orderRequest.getProductName());
+        log.info(String.valueOf(orderRequest.getProductId()));
+		log.info("[{}] Sending notification for orderId: {}, email: {}", orderRequest.getEmail());
 
-    @Value("${notification.routingkey}")
-    private String notificationRoutingKey;
+		OrderResponseDTO response = null;
+		if (orderRequest.getProductId() != 0) {
+			Boolean isLogSuccess = logInDb(orderRequest);
+			if (isLogSuccess) {
+				response = OrderResponseDTO.builder()
+                        .notificationStatus("completed")
+                        .message("Order confirmation sent to: " + orderRequest.getEmail() + " | orderId: " + orderRequest.getProductId())
+                        .productId(orderRequest.getProductId())
+                        .quantity(orderRequest.getQuantity())
+                        .price(orderRequest.getPrice())
+                        .discountPrice(orderRequest.getPrice())
+                        .build();
+                log.info("[{}] Notification completed for orderId: {}", orderRequest.getProductId());
+			}
+			response = OrderResponseDTO.builder().notificationStatus("not completed")
+                    .message("Order cancellation sent to: " + orderRequest.getEmail() + " due to invalid orderId")
+                    .productId(orderRequest.getProductId())
+                    .quantity(orderRequest.getQuantity())
+                    .price(orderRequest.getPrice())
+                    .discountPrice(orderRequest.getPrice())
+                    .build();
+			log.warn("[{}] Notification failed due to invalid orderId: {}", orderRequest.getProductId());
 
-    private static final Logger log = LoggerFactory.getLogger(NotificationService.class);
+		}
+        String emailBody =
+                "Order Status Update\n" +
+                        "---------------------------\n" +
+                        "Product ID     : " + response.getProductId() + "\n" +
+                        "Quantity       : " + response.getQuantity() + "\n" +
+                        "Price          : " + response.getPrice() + "\n" +
+                        "Final Price    : " + response.getDiscountPrice() + "\n" +
+                        "Status         : " + response.getNotificationStatus() + "\n\n" +
+                        "Message:\n" + response.getMessage() + "\n";
 
-    /**
-     * Sends notification for a payment/order synchronously (called via controller/feign).
-     */
-    public OrderResponseDTO sendNotification(OrderRequestDTO orderRequest, Long orderId) {
-        log.info("NotificationService :: sendNotification() | orderId={} email={}",
-                orderId, orderRequest.getEmail());
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setTo(orderRequest.getEmail());
+        message.setSubject("Order Update for Product ID: " + orderRequest.getProductId());
+        message.setText(emailBody);
+        message.setFrom("ullasprabhakar22@gmail.com");
 
-        OrderResponseDTO response = new OrderResponseDTO();
+        mailSender.send(message);
 
-        if (orderId != null && orderId != 0) {
-            response.setNotificationStatus("completed");
-            response.setMessage("Order confirmation sent to: " + orderRequest.getEmail() + " | orderId: " + orderId);
-            log.info("Notification completed for orderId={}", orderId);
-        } else {
-            response.setNotificationStatus("not completed");
-            response.setMessage("Order cancellation sent to: " + orderRequest.getEmail() + " due to invalid orderId");
-            log.warn("Notification failed for orderId={}", orderId);
-        }
+        System.out.println("Email sent successfully!");
+	}
 
-        return response;
-    }
+	private boolean logInDb(OrderRequestDTO orderRequestDto) {
+		try {
+			NotificationLogs log = NotificationLogs.builder().orderId((long)orderRequestDto.getProductId())
+					.message("payment is completed and order is confirmed").isTransactionCompleted(true)
+					.email(orderRequestDto.getEmail()).messageType("success").time(LocalDateTime.now()).build();
 
-    /**
-     * Processes messages from the notification queue asynchronously.
-     */
-    @RabbitListener(queues = { "${notification.queue}" })
-    public void sendNotificationForQueues(Transaction transaction) {
-        if (transaction == null) {
-            log.warn("Received null transaction from queue. Ignoring message.");
-            return;
-        }
+			notificationReporitoty.save(log);
+			return true;
+		} catch (Exception e) {
+			log.info("something went wrong while saving the or sending the message");
+			return true;
+		}
 
-        log.info("NotificationService :: sendNotificationForQueues() | orderId={} email={}",
-                transaction.getOrderId(), transaction.getEmail());
-
-        NotificationLog notification = new NotificationLog();
-        notification.setOrdeId(transaction.getOrderId());
-        notification.setFrom("ullasprabhakar22@gmail.com");
-        notification.setTo(transaction.getEmail());
-        notification.setProductId(transaction.getProductId());
-        notification.setProductName(transaction.getProductName());
-        notification.setPrice(transaction.getPrice());
-        notification.setTime(LocalDateTime.now());
-
-        if (transaction.getOrderId() != 0) {
-            notification.setMessage("Order confirmed, and payment completed");
-            notification.setMessageType("success");
-            notification.setNotificationStatus("completed");
-            notification.setPaymentStatus("completed");
-
-            sendEmail(notification.getFrom(), notification.getTo(), "Order Confirmation",
-                    buildEmailMessage(notification));
-
-            log.info("Notification completed for orderId={}", transaction.getOrderId());
-        } else {
-            notification.setMessage("Order not confirmed, payment not completed");
-            notification.setMessageType("failure");
-            notification.setNotificationStatus("not completed");
-            notification.setPaymentStatus("not completed");
-
-            log.warn("Notification failed for orderId={} or unsuccessful transaction",
-                    transaction.getOrderId());
-        }
-    }
-
-    /**
-     * Helper method to send email.
-     */
-    public void sendEmail(String from, String to, String subject, String message) {
-        SimpleMailMessage mail = new SimpleMailMessage();
-        mail.setFrom(from);
-        mail.setTo(to);
-        mail.setSubject(subject);
-        mail.setText(message);
-
-        mailSender.send(mail);
-        log.info("Email sent successfully to: {}", to);
-    }
-
-    /**
-     * Builds formatted email message from NotificationLog.
-     */
-    private String buildEmailMessage(NotificationLog notification) {
-        return String.format(
-                "Message: %s%nType: %s%nPayment Status: %s%nProduct: %s%nPrice: %.2f%nTime: %s",
-                notification.getMessage(),
-                notification.getMessageType(),
-                notification.getPaymentStatus(),
-                notification.getProductName(),
-                notification.getPrice(),
-                notification.getTime()
-        );
-    }
+	}
 }

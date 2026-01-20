@@ -1,59 +1,73 @@
 package com.dyashin.notificationservice.controller;
 
-import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.beans.BeanUtils;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
-import com.dyashin.baselayer.dto.OrderRequestDTO;
+import com.dyashin.notificationservice.dto.OrderRequestDTO;
 import com.dyashin.notificationservice.dto.OrderResponseDTO;
 import com.dyashin.notificationservice.service.NotificationService;
 
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import lombok.RequiredArgsConstructor;
 
-/**
- * Controller for handling notification requests.
- */
 @RestController
 @RequestMapping("/notification")
 @RequiredArgsConstructor
 public class NotificationController {
 
-    private final NotificationService notificationService;
-    private static final Logger log = LoggerFactory.getLogger(NotificationController.class);
+	private static final Logger log = LoggerFactory.getLogger(NotificationController.class);
 
-    /**
-     * Send notification for a payment/order.
-     */
-    @PostMapping("/message")
-    @CircuitBreaker(name = "notificationServiceCB", fallbackMethod = "getFallbackMethod")
-    public OrderResponseDTO getNotificationMessage(@RequestBody OrderRequestDTO orderRequest, Long orderId) {
-        log.info("NotificationController :: getNotificationMessage() | orderId={} productId={} email={}",
-                orderId, orderRequest.getProductId(), orderRequest.getEmail());
+	private final NotificationService notificationService;
 
-        OrderResponseDTO response = notificationService.sendNotification(orderRequest, orderId);
+	/**
+	 * Endpoint to send notification for a payment/order.
+	 */
+	@PostMapping("/message")
+	@CircuitBreaker(name = "notificationServiceCB",fallbackMethod = "getFallBackMethod")
+	public OrderResponseDTO getNotificationMessage(@RequestBody com.dyashin.orderservice.dto.OrderRequestDTO orderRequet, Long orderId) {
 
-        log.info("Notification sent | Status={}, Message={}", response.getNotificationStatus(),
-                response.getMessage());
-        return response;
-    }
+		log.info(" NotificationController :: getNotificationMessage() ");
+		log.info("[{}] Parameters - orderId: {}, productId: {}, email: {}", orderId, orderRequet.getProductId(),
+				orderRequet.getEmail()); 
 
-    /**
-     * Fallback method if notification service is unavailable.
-     */
-    public OrderResponseDTO getFallbackMethod(OrderRequestDTO orderRequest, Throwable e) {
-        log.error("Fallback triggered for notification service: {}", e.getMessage());
-
+		// Call service layer to send notification
+		 notificationService.sendNotification(orderRequet);
         OrderResponseDTO response = new OrderResponseDTO();
-        response.setOrderId(null);
-        response.setProductId(orderRequest.getProductId());
-        response.setProductName(orderRequest.getProductName());
-        response.setQuantity(orderRequest.getQuantity());
-        response.setOrderStatus("FAILED");
-        response.setInventoryStatus("Inventory service unavailable");
-        response.setPaymentStatus("PENDING");
-        response.setNotificationStatus("PENDING");
-        response.setMessage("Something went wrong. Please try again later.");
-        return response;
-    }
+        BeanUtils.copyProperties(orderRequet, response);
+
+
+		log.info("[{}] Notification sent | Status={}, Message={}", response.getNotificationStatus(),
+				response.getMessage());
+
+		return response;
+	}
+	
+	public OrderResponseDTO getFallbackMethod(OrderRequestDTO orderRequest, Throwable e) {
+	    // 1. Instantiate the DTO using the no-argument constructor.
+	    OrderResponseDTO response = new OrderResponseDTO();
+
+	    // 2. Use setters to populate the fields.
+	    response.setOrderId(null);
+	    response.setProductId(orderRequest.getProductId());
+	    response.setProductName(orderRequest.getProductName());
+	    response.setQuantity(orderRequest.getQuantity());
+	    
+	    // Set status fields
+	    response.setOrderStatus("FAILED");
+	    response.setInventoryStatus("Inventory service unavailable");
+	    response.setPaymentStatus("PENDING");
+	    response.setNotificationStatus("PENDING");
+	    
+	    // Set message
+	    response.setMessage("Something went wrong , Please try again after some time .");
+
+	    // 3. Return the constructed response.
+	    return response;
+	}
+
 }
